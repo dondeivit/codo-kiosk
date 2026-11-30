@@ -17,7 +17,7 @@ El kiosko debe sentirse como The Coffee: pocas decisiones por pantalla, imágene
 
 | #   | Pantalla               | Contenido clave                                                                                                                                                                                                     |
 | --- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| K1  | Reposo                 | Producto destacado a pantalla completa con su nombre y el botón "Iniciar"; arriba logo, "Formas de pago" e "Idioma"                                                                                                 |
+| K1  | Reposo                 | Slides de reposo (imagen o video) a pantalla completa, con su título y el botón "Iniciar"; arriba logo, "Formas de pago" e "Idioma"                                                                                 |
 | K2  | Categorías             | Grilla de íconos de línea con nombre y bajada corta; carro y total abajo a la izquierda                                                                                                                             |
 | K3  | Productos              | Íconos de categoría arriba; fila de subcategorías que sigue al carrusel; cada producto con imagen, nombre, precio, caliente o frío y tamaño; carro abajo a la izquierda y "Finalizar" abajo a la derecha (ver 10.2) |
 | K4  | Detalle de producto    | Nombre a la izquierda; descripción y tamaño arriba; grupos de modificadores en columnas, cada uno con su ícono; nota libre; cantidad; "Agregar" con el precio                                                       |
@@ -59,7 +59,10 @@ Durante el pago los temporizadores se pausan: el cliente puede estar buscando su
 
 **Pantalla de reposo (salvapantallas)**
 
-- El producto destacado que elige el admin (por ejemplo, la bebida de temporada) a pantalla completa, con su nombre y el botón "Iniciar". Si hay varios destacados, rotan con una transición suave.
+- Los slides de reposo (`ScreensaverSlide`, ver `03-modelo-de-datos.md`) que define el admin ocupan toda la pantalla: una imagen o un video de marketing, como la bebida de temporada servida, con su título encima y el botón "Iniciar". Si hay varios, rotan con una transición suave; las imágenes duran `durationSec` y los videos, lo que dura el video.
+- Se muestran solo los slides activos y vigentes (`startsAt` y `endsAt`), en orden de `sortOrder`.
+- **Sin slides activos,** K1 muestra la marca (logo grande sobre el fondo) con la franja superior y "Iniciar". Nunca un mensaje como "no hay contenido": el cliente siempre puede empezar a pedir.
+- **Video en el iPad:** Safari solo reproduce solo un video si es `muted` y `playsInline`; se agrega `loop` y el `poster` del slide para que nunca se vea negro mientras carga. El medio se ajusta con `object-cover` y lleva un degradado detrás del texto para que se lea sobre cualquier imagen.
 - Toda la pantalla responde al toque, no solo un botón.
 - El movimiento constante evita que la imagen quede marcada en pantallas OLED y atrae la mirada de quien pasa.
 - Arriba, una franja fina con el logo, "Formas de pago" e "Idioma".
@@ -75,26 +78,26 @@ Durante el pago los temporizadores se pausan: el cliente puede estar buscando su
 
 **Requerimientos del kiosko**
 
-| ID        | Requerimiento                                                                                                                     | Prioridad |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| RF-KIO-01 | El kiosko arranca en reposo con el producto destacado y pasa a las categorías al tocar "Iniciar" o cualquier parte de la pantalla | M         |
-| RF-KIO-02 | Tras 45 s sin toques en el menú o el carro, muestra "¿Sigues ahí?" con una cuenta de 15 s                                         | M         |
-| RF-KIO-03 | Al terminar la cuenta, vacía el carro y vuelve a reposo                                                                           | M         |
-| RF-KIO-04 | Los temporizadores se pausan mientras el pago está en curso                                                                       | M         |
-| RF-KIO-05 | La confirmación del pedido vuelve a reposo a los 8 s                                                                              | M         |
-| RF-KIO-06 | Sin conexión, se muestra un aviso y se bloquea el pago hasta reconectar                                                           | M         |
-| RF-KIO-07 | Un error inesperado muestra un aviso y vuelve a reposo, nunca una pantalla en blanco                                              | M         |
-| RF-KIO-08 | Se bloquean el zoom, la selección de texto y el arrastre que recarga la página                                                    | M         |
-| RF-KIO-09 | Menú técnico oculto protegido por PIN                                                                                             | D         |
-| RF-KIO-10 | Latido cada 30 s y estado "en línea" del dispositivo en el admin                                                                  | D         |
-| RF-KIO-11 | Recarga automática en reposo al detectar una versión nueva                                                                        | D         |
-| RF-KIO-12 | Los tiempos (45 s, 15 s, 8 s) se configuran desde el admin                                                                        | D         |
+| ID        | Requerimiento                                                                                                                    | Prioridad |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| RF-KIO-01 | El kiosko arranca en reposo con los slides de reposo y pasa a las categorías al tocar "Iniciar" o cualquier parte de la pantalla | M         |
+| RF-KIO-02 | Tras 45 s sin toques en el menú o el carro, muestra "¿Sigues ahí?" con una cuenta de 15 s                                        | M         |
+| RF-KIO-03 | Al terminar la cuenta, vacía el carro y vuelve a reposo                                                                          | M         |
+| RF-KIO-04 | Los temporizadores se pausan mientras el pago está en curso                                                                      | M         |
+| RF-KIO-05 | La confirmación del pedido vuelve a reposo a los 8 s                                                                             | M         |
+| RF-KIO-06 | Sin conexión, se muestra un aviso y se bloquea el pago hasta reconectar                                                          | M         |
+| RF-KIO-07 | Un error inesperado muestra un aviso y vuelve a reposo, nunca una pantalla en blanco                                             | M         |
+| RF-KIO-08 | Se bloquean el zoom, la selección de texto y el arrastre que recarga la página                                                   | M         |
+| RF-KIO-09 | Menú técnico oculto protegido por PIN                                                                                            | D         |
+| RF-KIO-10 | Latido cada 30 s y estado "en línea" del dispositivo en el admin                                                                 | D         |
+| RF-KIO-11 | Recarga automática en reposo al detectar una versión nueva                                                                       | D         |
+| RF-KIO-12 | Los tiempos (45 s, 15 s, 8 s) se configuran desde el admin                                                                       | D         |
 
 En código, este ciclo de vida es una máquina de estados explícita en el kiosko, por ejemplo con XState o con un `useReducer` y un tipo de TypeScript por estado. Así el kiosko nunca queda en un estado imposible, como pagando con el carro vacío.
 
 ### 10.2 Navegación del menú (K2)
 
-El menú tiene dos niveles. Primero el cliente elige una categoría en la grilla de íconos (K2). Dentro de ella, los productos van en un solo carrusel horizontal agrupado por subcategorías; por ejemplo, en "Bebidas de autor": Calientes, Frías, Frappés. Arriba hay íconos para cambiar de categoría y, debajo, una fila de subcategorías que se marca sola al deslizar y sirve para saltar.
+El menú tiene dos niveles. Primero el cliente elige una categoría en la grilla de íconos (K2). Dentro de ella, los productos van en un solo carrusel horizontal agrupado por subcategorías; por ejemplo, en "De autor": Calientes y Frías; en "Para comer": Bocadillos, Panadería, Dulces y Bowls. El árbol completo está en `03-modelo-de-datos.md`. Arriba hay íconos para cambiar de categoría y, debajo, una fila de subcategorías que se marca sola al deslizar y sirve para saltar.
 
 > Boceto de esta pantalla (K3): ver el [lienzo de pantallas](https://claude.ai/artifact/KJppSFeQ8cbSgRUcWQ9SYH). Capturas en `docs/design/`.
 
