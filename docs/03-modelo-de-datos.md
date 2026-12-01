@@ -6,12 +6,41 @@ El modelo separa **qué se vende** (catálogo) de **qué se vendió** (pedidos).
 
 **Catálogo**
 
-| Entidad        | Campos principales                                                                                                     | Relaciones                                                                              |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Category       | id, parentId, name, subtitle, icon, sortOrder, active                                                                  | tiene muchos Product; puede tener una categoría padre (así se forman las subcategorías) |
-| Product        | id, name, description, imageUrl, basePrice, sizeMl, temperature (caliente/frío), isFeatured, isUpsell, active, soldOut | pertenece a Category; tiene muchos ModifierGroup (vía ProductModifierGroup)             |
-| ModifierGroup  | id, name ("Leche"), icon, required, minSelect, maxSelect                                                               | tiene muchas ModifierOption; se reutiliza entre productos                               |
-| ModifierOption | id, name ("Avena"), priceDelta, isDefault, active                                                                      | pertenece a ModifierGroup                                                               |
+| Entidad        | Campos principales                                                                                         | Relaciones                                                                              |
+| -------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Category       | id, parentId, name, subtitle, icon, sortOrder, active                                                      | tiene muchos Product; puede tener una categoría padre (así se forman las subcategorías) |
+| Product        | id, name, description, imageUrl, basePrice, sizeMl, temperature (caliente/frío), isUpsell, active, soldOut | pertenece a una Category hoja; tiene muchos ModifierGroup (vía ProductModifierGroup)    |
+| ModifierGroup  | id, name ("Leche"), icon, required, minSelect, maxSelect                                                   | tiene muchas ModifierOption; se reutiliza entre productos                               |
+| ModifierOption | id, name ("Avena"), priceDelta, isDefault, active                                                          | pertenece a ModifierGroup                                                               |
+
+**Contenido de la pantalla de reposo**
+
+| Entidad          | Campos principales                                                                                           | Relaciones                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| ScreensaverSlide | id, mediaType (imagen / video), mediaUrl, posterUrl, title, durationSec, sortOrder, active, startsAt, endsAt | puede apuntar a un Product (opcional) |
+
+Los slides de reposo son contenido de marketing, no catálogo: una imagen o video a pantalla completa pensado para K1, que puede promocionar un producto o ser solo de marca. Por eso viven en su propia tabla y no como un `isFeatured` + `imageUrl` en `Product`: la foto de un producto para su tarjeta en K3 no sirve como fondo de K1, y un slide puede no tener producto ("Ahora aceptamos Apple Pay").
+
+**Árbol de categorías (MVP)**
+
+Dos niveles como máximo, y no más de 8 categorías raíz para que la grilla de K2 quepa sin scroll en el iPad. Un producto cuelga siempre de una **categoría hoja** (una que no tiene hijas): de "Filtrados" directamente, pero de "Puristas → Calientes", nunca de "Puristas".
+
+```
+Temporada                       bebidas que existen solo durante la temporada
+Puristas        → Calientes · Frías
+De autor        → Calientes · Frías
+Gelato frappés
+Filtrados
+Tés
+Para comer      → Bocadillos · Panadería · Dulces · Bowls
+Otras bebidas                   envasadas: agua, jugos, gaseosas, leche en caja
+```
+
+- **Temporada es una categoría real**, no un filtro: el producto vive ahí y se desactiva cuando termina la temporada.
+- **Sin "Destacados":** se eliminó `isFeatured`. Lo estacional lo cubre Temporada y lo promocional, `ScreensaverSlide`.
+- **Panadería** reúne croissant, doughs y panes; **Dulces**, brownies, galletas y postres. Se fusionaron "Delicias dulces" y "Postres" porque el cliente no sabría en cuál buscar.
+- **"Complementos" no es una categoría:** los sugeridos antes de pagar son `isUpsell` y los extras de una bebida son `ModifierGroup`.
+- **Shop queda para después del MVP** (Coffee line: café en grano, dripper, filtros; Casual line: termos, mugs, totebag). No cambia el esquema, porque es una categoría más con dos hojas, pero sí el flujo: no se prepara, se entrega desde un estante y suele necesitar stock.
 
 **Pedidos y pagos**
 
@@ -35,12 +64,13 @@ El modelo separa **qué se vende** (catálogo) de **qué se vendió** (pedidos).
 
 ### 6.1 Diagrama entidad-relación
 
-Es una sola base de datos PostgreSQL con 13 tablas; los tres grupos solo indican qué módulo del backend es dueño de cada tabla. El pedido (`Order`) es el centro: sus ítems guardan `productId` y `optionId` como referencia para reportes, pero el nombre y el precio son copias, así que borrar o cambiar el catálogo nunca altera una venta pasada.
+Es una sola base de datos PostgreSQL con 14 tablas; los tres grupos solo indican qué módulo del backend es dueño de cada tabla. El pedido (`Order`) es el centro: sus ítems guardan `productId` y `optionId` como referencia para reportes, pero el nombre y el precio son copias, así que borrar o cambiar el catálogo nunca altera una venta pasada.
 
 ```mermaid
 erDiagram
   Category ||--o{ Category : "subcategorías"
   Category ||--o{ Product : tiene
+  Product |o--o{ ScreensaverSlide : "se promociona en"
   Product ||--o{ ProductModifierGroup : usa
   ModifierGroup ||--o{ ProductModifierGroup : "se reutiliza en"
   ModifierGroup ||--o{ ModifierOption : tiene
@@ -62,9 +92,15 @@ erDiagram
     int basePrice
     int sizeMl
     enum temperature
-    bool isFeatured
     bool isUpsell
     bool soldOut }
+  ScreensaverSlide { string id PK
+    string productId FK
+    enum mediaType
+    string mediaUrl
+    string posterUrl
+    int durationSec
+    int sortOrder }
   ModifierGroup { string id PK
     string name
     string icon
@@ -162,6 +198,7 @@ volumes:
 enum OrderStatus { PENDING_PAYMENT PAYMENT_FAILED PAID PREPARING READY DELIVERED CANCELLED }
 enum OrderType { DINE_IN TAKEAWAY }
 enum Temperature { HOT COLD }
+enum MediaType { IMAGE VIDEO }
 enum PaymentStatus { PENDING SUCCEEDED FAILED }
 enum PaymentProvider { FAKE SUMUP }
 enum Role { ADMIN BARISTA }
@@ -177,7 +214,7 @@ model Category {
   icon      String?    // nombre del ícono de línea
   sortOrder Int        @default(0)
   active    Boolean    @default(true)
-  products  Product[]  // los productos cuelgan de la subcategoría
+  products  Product[]  // solo en categorías hoja (sin hijas)
 
   @@index([parentId])
 }
@@ -192,13 +229,30 @@ model Product {
   basePrice      Int
   sizeMl         Int?
   temperature    Temperature?
-  isFeatured     Boolean                @default(false) // aparece en la pantalla de reposo
   isUpsell       Boolean                @default(false) // aparece como sugerido antes de pagar
   active         Boolean                @default(true)
   soldOut        Boolean                @default(false)
   modifierGroups ProductModifierGroup[]
+  slides         ScreensaverSlide[]
 
   @@index([categoryId])
+}
+
+model ScreensaverSlide {
+  id          String    @id @default(uuid())
+  mediaType   MediaType
+  mediaUrl    String
+  posterUrl   String?   // obligatorio si es video: se ve mientras carga
+  title       String?   // texto sobre el medio: "Llegó la frutilla"
+  durationSec Int       @default(8) // solo imágenes; un video dura lo que dura
+  sortOrder   Int       @default(0)
+  active      Boolean   @default(true)
+  startsAt    DateTime? // vigencia opcional para campañas
+  endsAt      DateTime?
+  productId   String?   // opcional: el slide puede ser solo de marca
+  product     Product?  @relation(fields: [productId], references: [id])
+
+  @@index([active, sortOrder])
 }
 
 model ModifierGroup {
@@ -351,3 +405,6 @@ model DailyClosing {
 | Índices en claves foráneas y en `Order.status`                | Esquema                                                       | La cola del barista filtra por estado en cada carga                                                                    |
 | `basePrice >= 0`, `quantity > 0`                              | Restricción `CHECK` agregada a mano en el SQL de la migración | Prisma no expresa `CHECK`; la base debe rechazar datos imposibles aunque el código falle                               |
 | Mínimo y máximo de opciones por grupo, transiciones de estado | Código de dominio en `packages/shared`, con tests             | Son reglas de negocio que dependen de varias filas                                                                     |
+| Un producto solo cuelga de una categoría hoja                 | Código (servicio de catálogo)                                 | Si "Puristas" tuviera productos y subcategorías a la vez, K3 no sabría en qué sección mostrarlos                       |
+| La temperatura del producto calza con su subcategoría         | Código (servicio de catálogo)                                 | Calientes y Frías duplican `temperature`; un producto `HOT` dentro de "Frías" contradiría la pantalla                  |
+| Un slide de video tiene `posterUrl`                           | Código (servicio de contenido)                                | Sin póster, K1 queda en negro mientras el video carga o si no logra reproducirse                                       |

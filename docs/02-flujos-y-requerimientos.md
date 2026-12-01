@@ -13,7 +13,7 @@ Hay tres actores humanos y uno externo. El flujo central es lineal: **elegir →
 
 **Flujo del cliente (kiosko)**
 
-1. **Reposo:** el producto destacado ocupa la pantalla, con un botón "Iniciar". Arriba, una franja con el logo, "Formas de pago" e "Idioma".
+1. **Reposo:** los slides de reposo (imagen o video) ocupan la pantalla, con un botón "Iniciar". Arriba, una franja con el logo, "Formas de pago" e "Idioma".
 2. **Categorías:** una grilla de íconos de línea, cada uno con su nombre y una bajada corta (ej. "Bebidas puristas: sin esencia ni azúcar añadido").
 3. **Productos:** dentro de la categoría, un carrusel horizontal agrupado por subcategorías. Arriba, íconos para cambiar de categoría y una fila de subcategorías que se marca sola al deslizar.
 4. **Detalle:** elige tamaño, leche, nivel de dulzor y extras; puede escribir una nota y cambiar la cantidad. Al tocar "Agregar" vuelve al carrusel en la misma posición y el carro se actualiza; el carro no se abre solo.
